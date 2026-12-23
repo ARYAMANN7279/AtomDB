@@ -192,12 +192,28 @@ def test_conceptual_dft_from_frontier_orbitals(compiled):
     sp, _, _ = compiled
     data = sp._data
     n_a, n_b = round(data.mo_occs_a.sum()), round(data.mo_occs_b.sum())
-    homo = data.mo_energy_a[n_a - 1]
+    homo = max(data.mo_energy_a[:n_a].max(), data.mo_energy_b[:n_b].max())
     lumo = min(data.mo_energy_a[n_a:].min(), data.mo_energy_b[n_b:].min())
     assert np.isclose(sp.ip, -homo)
     assert np.isclose(sp.mu, (homo + lumo) / 2)
     assert np.isclose(sp.eta, lumo - homo)
     assert sp.eta > 0
+
+
+def test_frontier_orbitals_use_both_spins():
+    # UHF orbital energies of the O atom (def2-svpd, 5 alpha and 3 beta electrons): the beta
+    # HOMO lies above the alpha HOMO and the LUMO is a beta orbital
+    from atomdb.datasets.gaussian.run import _frontier_ip_ea
+
+    mo_e_a = np.array([-20.714, -1.398, -0.716, -0.716, -0.618, 0.167, 0.185])
+    mo_e_b = np.array([-20.631, -1.059, -0.524, 0.064, 0.064, 0.182, 0.204])
+    ip, ea = _frontier_ip_ea(mo_e_a, mo_e_b, 5, 3)
+    assert np.isclose(ip, 0.524)
+    assert np.isclose(ea, -0.064)
+    # one electron: no beta orbital is occupied
+    ip, ea = _frontier_ip_ea(np.array([-0.5, 0.2]), np.array([-0.4, 0.1]), 1, 0)
+    assert np.isclose(ip, 0.5)
+    assert np.isclose(ea, 0.4)
 
 
 def test_eval_radial_hartree(compiled):

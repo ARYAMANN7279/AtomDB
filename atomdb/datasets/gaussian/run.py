@@ -91,6 +91,17 @@ def _load_fchk(n_atom, element, n_elec, multi, basis_name, data_path):
     return load_one(fchkpath)
 
 
+def _frontier_ip_ea(mo_e_up, mo_e_dn, n_up, n_dn):
+    r"""Return the IP and EA from the frontier spin orbital energies (Koopmans' theorem).
+
+    In UHF the beta HOMO can lie above the alpha HOMO (e.g. O, F, S, Cl), so the highest
+    occupied and lowest unoccupied orbitals are taken over both spins.
+    """
+    occupied = np.concatenate([mo_e_up[:n_up], mo_e_dn[:n_dn]])
+    virtuals = np.concatenate([mo_e_up[n_up:], mo_e_dn[n_dn:]])
+    return -occupied.max(), -virtuals.min()
+
+
 def run(elem, charge, mult, nexc, dataset, datapath):
     r"""Compile the AtomDB database entry for densities from Gaussian wfn."""
     # Check arguments
@@ -160,11 +171,8 @@ def run(elem, charge, mult, nexc, dataset, datapath):
         dispersion = {"C6": atom.c6}
 
     # Conceptual-DFT properties from the frontier orbital energies (Koopmans' theorem)
-    # NOTE: the IP uses the alpha HOMO, which is the highest occupied orbital since n_up >= n_dn
     if nelec != 0:
-        ip = -mo_e_up[n_up - 1]  # - energy_HOMO_alpha
-        virtuals = np.concatenate([mo_e_up[n_up:], mo_e_dn[n_dn:]])
-        ea = -virtuals.min()  # - energy of the lowest unoccupied spin orbital
+        ip, ea = _frontier_ip_ea(mo_e_up, mo_e_dn, n_up, n_dn)
         mu = -(ip + ea) / 2
         eta = ip - ea
     else:
